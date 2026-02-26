@@ -168,7 +168,7 @@
             <div class="text-center mb-6">
                 <div id="problem-display" class="text-4xl mb-4 flex justify-center items-center flex-wrap gap-3"></div>
                 <p id="instruction" class="text-xl text-blue-600 font-bold bg-blue-50 py-2 px-6 rounded-full inline-block">
-                    첫 번째 분수만큼 이동하세요!
+                    1단계: 덧셈식의 첫 번째 분수만큼 점프!
                 </p>
             </div>
 
@@ -192,8 +192,8 @@
                         <span class="text-sm font-bold text-red-600 mt-2">뒤로 1칸</span>
                     </div>
 
-                    <!-- 현재 위치 레이블 (Flex 정렬 최적화) -->
-                    <div class="bg-white px-6 py-2 rounded-2xl border-2 border-gray-200 shadow-inner mt-2 min-w-[100px] flex flex-col items-center justify-center">
+                    <!-- 현재 위치 레이블 -->
+                    <div class="bg-white px-6 py-2 rounded-2xl border-2 border-gray-200 shadow-inner mt-2 min-w-[120px] flex flex-col items-center justify-center">
                         <span class="text-gray-400 text-xs block text-center mb-1">현재 위치</span>
                         <div id="current-pos-label" class="text-2xl font-bold text-gray-700 flex items-center justify-center">0</div>
                     </div>
@@ -300,13 +300,13 @@
             `;
 
             if (state.stage === 1) {
-                inst.innerText = "1단계: 첫 번째 분수만큼 점프!";
+                inst.innerText = "1단계: 덧셈식의 첫 번째 분수만큼 점프!";
                 inst.className = "text-xl text-blue-600 font-bold bg-blue-50 py-2 px-6 rounded-full inline-block";
                 document.getElementById('target').style.display = 'block';
                 inputArea.classList.add('hidden');
                 moveControls.classList.remove('hidden');
             } else if (state.stage === 2) {
-                inst.innerText = "2단계: 두 번째 분수만큼 더 점프!";
+                inst.innerText = "2단계: 덧셈식의 두 번째 분수만큼 더 점프!";
                 inst.className = "text-xl text-purple-600 font-bold bg-purple-50 py-2 px-6 rounded-full inline-block";
                 document.getElementById('target').style.display = 'block';
                 inputArea.classList.add('hidden');
@@ -389,9 +389,8 @@
             } else {
                 const n = state.currentStep % state.denominator;
                 const w = Math.floor(state.currentStep / state.denominator);
-                
-                // 수직 중앙 정렬을 위해 Flex 구조 사용
                 const wholePart = w > 0 ? `<span class="mr-1">${w}</span>` : "";
+                
                 label.innerHTML = `
                     <div class="flex items-center">
                         ${wholePart}
@@ -446,17 +445,26 @@
         }
 
         function checkAnswer() {
-            const inNum = parseInt(document.getElementById('in-num')?.value);
-            const inDen = parseInt(document.getElementById('in-den')?.value);
-            let isCorrect = false;
+            const inNumVal = document.getElementById('in-num')?.value;
+            const inDenVal = document.getElementById('in-den')?.value;
+            const inWholeVal = document.getElementById('in-whole')?.value;
 
-            if (state.isHard && state.targetSteps > state.denominator) {
-                const inWhole = parseInt(document.getElementById('in-whole').value) || 0;
-                const totalNum = (inWhole * inDen) + inNum;
-                if (totalNum === state.targetSteps && inDen === state.denominator) isCorrect = true;
-            } else {
-                if (inNum === state.targetSteps && inDen === state.denominator) isCorrect = true;
+            // 값이 없으면 0으로 처리, 분모가 없으면 기본값 1 또는 문제의 분모 적용 로직
+            const inNum = parseInt(inNumVal) || 0;
+            const inDen = parseInt(inDenVal) || (inWholeVal ? 1 : state.denominator); // 자연수만 썼을 때 분모는 의미상 1
+            const inWhole = parseInt(inWholeVal) || 0;
+
+            if (inDen === 0) {
+                showModal('wrong');
+                return;
             }
+
+            // 사용자가 입력한 총 분자 (가분수 형태)
+            const userTotalNumerator = (inWhole * inDen) + inNum;
+            
+            // 수학적 동등성 비교: (사용자분자 / 사용자분모) === (목표분자 / 목표분모)
+            // 정수 연산을 위해 교차 곱셈 사용: userTotalNumerator * targetDenominator === targetNumerator * userDenominator
+            const isCorrect = (userTotalNumerator * state.denominator) === (state.targetSteps * inDen);
 
             if (isCorrect) {
                 state.score += (10 + state.streak * 2);
@@ -478,13 +486,26 @@
                 icon.innerText = '🌟';
                 title.innerText = '대단해요!';
                 title.className = 'text-4xl font-bold mb-4 text-green-600';
-                msg.innerHTML = `연속 <span class="text-orange-500 text-3xl">${state.streak}</span>번 정답!<br>수직선 박사가 되고 있어요!`;
+                msg.innerHTML = `연속 <span class="text-orange-500 text-3xl">${state.streak}</span>번 정답!<br>분수 박사가 되고 있어요!`;
                 document.getElementById('modal-btn').onclick = () => { closeModal(); state.probNum++; generateProblem(); };
             } else {
                 icon.innerText = '😢';
                 title.innerText = '아쉬워요';
                 title.className = 'text-4xl font-bold mb-4 text-red-600';
-                msg.innerHTML = `정답은 <span class="text-blue-600">${state.targetSteps}/${state.denominator}</span> 였어요.<br>다시 한 번 도전해 볼까요?`;
+                
+                // 정답 표시 (대분수 혹은 정수로 변환해서 보여줌)
+                let correctDisplay = "";
+                if (state.targetSteps % state.denominator === 0) {
+                    correctDisplay = (state.targetSteps / state.denominator).toString();
+                } else if (state.targetSteps > state.denominator) {
+                    const w = Math.floor(state.targetSteps / state.denominator);
+                    const n = state.targetSteps % state.denominator;
+                    correctDisplay = `${w}와 ${n}/${state.denominator}`;
+                } else {
+                    correctDisplay = `${state.targetSteps}/${state.denominator}`;
+                }
+
+                msg.innerHTML = `정답은 <span class="text-blue-600">${correctDisplay}</span> 였어요.<br>다시 한 번 도전해 볼까요?`;
                 document.getElementById('modal-btn').onclick = () => { closeModal(); state.currentStep = 0; state.stage = 1; updateUI(); };
             }
             modal.classList.remove('hidden');
